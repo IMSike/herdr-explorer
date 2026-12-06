@@ -150,6 +150,18 @@ fn mark_value(m: &Mark) -> Value {
     Value::Obj(vec![("from".into(), n(m.from)), ("to".into(), n(m.to)), ("a".into(), n(m.a)), ("b".into(), n(m.b))])
 }
 
+/// A network share (\\host\share), or any other \\ path (\\?\, \\.\, WSL's \\wsl$): refused before anything reaches
+/// it, as Windows would send a share the user's credentials. Links to them are refused too (remote_link).
+fn is_share(p: &str) -> bool {
+    p.starts_with(r"\\")
+}
+
+/// Whether peek's argument is on a share, checked before the file's places are looked for: for --last, the working
+/// folder git would run in.
+fn on_share(arg: &str, cwd: &str) -> bool {
+    is_share(&if arg == "--last" { cwd.to_string() } else { paths::resolve(&[cwd, arg]) })
+}
+
 fn peek(mut args: Vec<String>) -> Result<(), Fail> {
     // Found in the absolute folders of PATH: on Windows a bare name would run a herdr.exe of the working directory.
     if exec::herdr().is_none() {
@@ -177,6 +189,9 @@ fn peek(mut args: Vec<String>) -> Result<(), Fail> {
             2,
         );
     }
+    if on_share(&args[0], &cwd) {
+        return fail(format!("network share, not shown: {}", if args[0] == "--last" { &cwd } else { &args[0] }), 1);
+    }
     let (abs, marks) = if args[0] == "--last" {
         (last(&cwd)?, Vec::new())
     } else {
@@ -186,6 +201,9 @@ fn peek(mut args: Vec<String>) -> Result<(), Fail> {
         }
     };
     let line = marks.first().map_or(0.0, |m| m.from as f64);
+    if is_share(&abs) {
+        return fail(format!("network share, not shown: {abs}"), 1);
+    }
     // A deleted file still has changes to show.
     if exec::remote_link(&abs, "") {
         return fail(format!("link to a network share, not shown: {abs}"), 1);
@@ -224,4 +242,19 @@ fn peek(mut args: Vec<String>) -> Result<(), Fail> {
     let places = if places.is_empty() { places } else { format!(":{places}") };
     println!("Preview{}: {}{places}", if diff { " (diff)" } else { "" }, actions::relative_to(Some(&cwd), &abs));
     Ok(())
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::on_share;
+
+    #[test]
+    fn a_share_is_refused_from_the_path_given() {
+        assert!(on_share(r"\\host\share\a.txt", r"C:\proj"));
+        assert!(on_share(r"\\?\C:\proj\a.txt", r"C:\proj"));
+        assert!(on_share("--last", r"\\host\share\proj"));
+        assert!(on_share("a.txt", r"\\host\share\proj"));
+        assert!(!on_share("--last", r"C:\proj"));
+        assert!(!on_share("a.txt", r"C:\proj"));
+    }
 }

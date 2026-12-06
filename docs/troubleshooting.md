@@ -234,6 +234,7 @@
 | `no such file: <path>`, `not a file: <path>`                            | the path does not exist (allowed with `--diff`), or is neither a file nor a folder (a device, a pipe), or a folder given with `--diff` |
 | `not a local file: <link>`                                              | (`--url`) the link is not a `file://` URL of this host, or no link was clicked |
 | `link to a network share, not shown: <path>`                            | the file is a link (or sits behind one) to `\\host\share`, never followed, see [Security](../SECURITY.md#windows) |
+| `network share, not shown: <path>`                                      | the path (for `--last`, the pane's folder) starts with `\\` (a network share `\\host\share`, `\\?\`, `\\.\`, `\\wsl$`), refused before anything reaches it, see [Security](../SECURITY.md#windows) |
 | `wrong place: <place>`, `usage: …` (code 2)                             | a place such as `14-12`, `0` or `12:18-5`, or wrong arguments       |
 | `Cannot preview`, `Cannot open the preview`                             | see [Explorer and preview](#explorer-and-preview)                  |
 | `Cannot reveal`, `Cannot open the explorer`                             | see [Explorer and preview](#explorer-and-preview)                  |
